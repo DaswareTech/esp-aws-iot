@@ -131,9 +131,26 @@ OtaOsStatus_t OtaReceiveEvent_FreeRTOS( OtaEventContext_t * pEventCtx,
     uint8_t buff[ sizeof( OtaEventMsg_t ) ];
 
     ( void ) pEventCtx;
-    ( void ) timeout;
 
-    retVal = xQueueReceive( otaEventQueue, &buff, portMAX_DELAY );
+    TickType_t ticksToWait;
+    if( timeout == 0U )
+    {
+        ticksToWait = 0;
+    }
+    else if( timeout == UINT32_MAX )
+    {
+        ticksToWait = portMAX_DELAY;
+    }
+    else
+    {
+        ticksToWait = timeout / portTICK_PERIOD_MS;
+        if( ticksToWait == 0 )
+        {
+            ticksToWait = 1;
+        }
+    }
+
+    retVal = xQueueReceive( otaEventQueue, &buff, ticksToWait );
 
     if( retVal == pdTRUE )
     {
@@ -145,10 +162,8 @@ OtaOsStatus_t OtaReceiveEvent_FreeRTOS( OtaEventContext_t * pEventCtx,
     {
         otaOsStatus = OtaOsEventQueueReceiveFailed;
 
-        LogError( ( "Failed to receive event from OTA Event Queue: "
-                    "xQueueReceive returned error: "
-                    "OtaOsStatus_t=%i ",
-                    otaOsStatus ) );
+        LogDebug( ( "No OTA event received within timeout (%lu ms).",
+                    ( unsigned long ) timeout ) );
     }
 
     return otaOsStatus;
